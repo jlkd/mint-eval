@@ -1,153 +1,83 @@
-<div align="center">
-  <h1><img src="docs/static/images/favicon.png" style="height:40px;vertical-align:middle;margin-right:10px;">Mimic Intent, Not Just Trajectories</h1>
-  <p><strong>An intent-to-execution policy for precise and transferable robotic manipulation.</strong></p>
+# MINT-4B 在 LIBERO 上的独立复现与评测
 
-  <p>
-    <a href="https://arxiv.org/abs/2602.08602"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2602.08602-b31b1b?style=for-the-badge&logo=arxiv&logoColor=white"></a>
-    <a href="https://huggingface.co/huangrm/MINT-libero"><img alt="Hugging Face Policy" src="https://img.shields.io/badge/HuggingFace-Policy-ffca28?style=for-the-badge&logo=huggingface&logoColor=black"></a>
-    <a href="https://huggingface.co/huangrm/MINT-tokenizer-libero"><img alt="Hugging Face Tokenizer" src="https://img.shields.io/badge/HuggingFace-Tokenizer-ffca28?style=for-the-badge&logo=huggingface&logoColor=black"></a>
-  </p>
+> **方法不是我提出的。** 策略与 tokenizer 均来自 MINT 官方发布（论文 arXiv:2602.08602，MIT 许可），
+> 本仓库是我为复现其 LIBERO 结果而写的评测工程：协议、断点续评、逐回合留档与对比报告。
+> 上游 README 原文保留在 [`README_upstream.md`](README_upstream.md)。
 
-  <p>
-    <img alt="Python" src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-    <img alt="Status" src="https://img.shields.io/badge/Status-In%20Progress-f59e0b?style=for-the-badge" />
-    <img alt="License" src="https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge" />
-  </p>
-</div>
+## 状态：**未完成（1800/2000 回合）**
 
-<div align="center">
-  <img src="docs/static/images/teaser.png" width="92%" alt="MINT Teaser"/>
-  <p style="text-align:left;"><em>SDAT maps each action chunk into multi-scale tokens: coarse tokens capture <strong>intent</strong>, and fine tokens capture <strong>execution details</strong>. The S1 token space forms behavior-level clusters.</em></p>
-  <img src="docs/static/images/overview.jpg" width="92%" alt="MINT Overview"/>
-  <p style="text-align:left;"><em>MINT predicts tokens from intent to execution with next-scale autoregression, then decodes them into actions. Intent-based ensemble improves long-horizon stability.</em></p>
-</div>
+先看这句再读数字：这是一份进行中的复现记录，缺 200 个回合，**不能当作最终结论**。
 
----
+## 复现结果
 
-## Overview ✨
+| 套件 | 成功 | 回合 | 本机成功率 | 95% Wilson CI | 论文 MINT-4B | 差值 |
+|---|---:|---:|---:|---|---:|---:|
+| LIBERO Spatial | 472 | 500 | 94.4% | [92.0, 96.1]% | 97.4% | −3.0 pp |
+| LIBERO Object | 495 | 500 | 99.0% | [97.7, 99.6]% | 99.6% | −0.6 pp |
+| LIBERO Goal | 490 | 500 | 98.0% | [96.4, 98.9]% | 98.2% | −0.2 pp |
+| LIBERO-10（长程） | 289 | 300 | 96.3% | [93.6, 97.9]% | 97.8% | −1.5 pp |
+| **总体** | **1746** | **1800** | **97.0%** | **[96.1, 97.7]%** | **98.3%** | **−1.3 pp** |
 
-We introduce MINT (Mimic Intent, Not just Trajectories), a framework for end-to-end imitation learning in dexterous manipulation. MINT explicitly <span style="background-color:#e0f2fe;color:#075985;padding:0 4px;border-radius:4px;"><strong>disentangles behavior intent from execution details</strong></span> by learning a hierarchical, multi-scale token representation of actions. Coarse tokens capture global, low-frequency intent, while finer tokens encode high-frequency execution details. Our policy generates trajectories via <span style="background-color:#e0f2fe;color:#075985;padding:0 4px;border-radius:4px;"><strong>next-scale autoregression</strong></span>, performing progressive <span style="background-color:#e0f2fe;color:#075985;padding:0 4px;border-radius:4px;"><strong>intent-to-execution reasoning</strong></span>. This structure enables efficient learning, robust adaptation to environmental dynamics, and <span style="background-color:#e0f2fe;color:#075985;padding:0 4px;border-radius:4px;"><strong>one-shot skill transfer</strong></span> by reusing the intent token from a demonstration. Experiments on simulation and real robots demonstrate strong performance, high generalization, and effective skill transfer.
+论文数字取自其 LIBERO 结果表；本机每套件计划 500 回合，长程套件因缺 200 回合未跑满。
 
-## Open-Source Roadmap 🗺️
+**差异解读**：四个套件都略低于论文，Spatial 差 3.0 pp 最明显。我不认为这是“复现失败”，
+更可能是：公开 checkpoint 的训练步数无法确认（论文正文与附录给出的迭代数不一致，
+公开权重元数据里没有 step 标识），以及评测非逐位确定。这条推断尚未验证。
 
-| Track | Scope | Status | Target |
-|---|---|---|---|
-| ✅ LeRobot Integration | MINT-4B training/evaluation pipeline | Released | Done |
-| ✅ Public Weights | LIBERO policy + tokenizer on Hugging Face | Released | Done |
-| ✅ SDAT Training | Training scripts + configs | Released | Done |
-| 🚧 Lightweight MINT-30M | A lightweight framework | In progress | 2026 H2 |
-| 🗓 Multi-dataset Checkpoints | CALVIN / MetaWorld / Bridge policy-tokenizer pairs | Planned | 2026 H2 |
-| 🗓 Support Bimanual Manipulation | RoboTwin and other bimanual manipulation benchmarks | Planned | 2026 H3 |
+## 协议（固定下来的部分）
 
-## Installation 🛠️
+| 项 | 设定 |
+|---|---|
+| 种子 | start seed 42，seed = 42 + 固定 init-state 索引 |
+| 动作执行 | horizon 4 |
+| 观测 | 256×256 |
+| 渲染 | EGL headless |
+| 记录 | 逐回合 JSONL，SHA-256 落盘，可断点续评 |
+| 校验 | 1800/2000 唯一协议键，0 校验错误 |
 
-```bash
-conda create -y -n mint python=3.12
-conda activate mint
+- MINT 源码 revision：`e839375ca39c09ce9d0fdbabe8d5866497ab24b3`
+- Policy revision / SHA-256：`9e5c72e…` / `e0248497…`
+- Tokenizer revision / SHA-256：`cf061fe…` / `f0c4bebe…`
+- 环境：Python 3.12.13、PyTorch 2.11.0+cu128、MuJoCo 3.8.1（hf-libero 0.1.4）、RTX 5080 16 GB
 
-pip install lerobot==0.4.3
-# Install LIBERO dependencies via LeRobot:
-pip install "lerobot[libero]==0.4.3"
+> 关于 PyTorch 版本：LeRobot 0.4.3 通常把 torch 钉在 2.8 以下，但该版本没有 RTX 5080（sm_120）内核，
+> 所以本机刻意使用已在 Isaac Lab 验证过的 2.11 + CUDA 12.8，并在报告里记录了这项偏离。
 
-conda install -y ffmpeg -c conda-forge
+## 我做了什么
+
+- 评测框架：顺序执行、逐回合留档、断点续评、协议完整性校验（唯一键、SHA-256）；
+- 复现环境：在 RTX 5080 上把 torch / LeRobot / hf-libero 的版本冲突调到可跑，并留档；
+- 结果整理：Wilson 置信区间、与论文逐套件对比、逐任务耗时统计；
+- 没有做的事：没有重训策略，没有改模型结构，没有挑选回合。
+
+## 结果文件
+
+```
+reports/EVALUATION_PROGRESS.md   逐套件与逐任务结果、协议完整性
+reports/STAGE1.md                环境与依赖版本决策记录
+reports/RUNBOOK.md               从零复现的操作手册
+reports/TRAINING_FEASIBILITY.md  显存与训练可行性评估
+scripts/eval_libero_sequential.py  评测入口
 ```
 
-```bash
-cd lerobot_policy_mint
-pip install -e .
-```
-
-Note: If you encounter build errors on Linux, you may also need system packages such as cmake,
-build-essential, python3-dev, pkg-config, and FFmpeg development libraries.
+## 运行
 
 ```bash
-apt-get install cmake build-essential python3-dev pkg-config libavformat-dev libavcodec-dev libavdevice-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev
+python scripts/eval_libero_sequential.py \
+  --output-dir outputs/eval_stage_1x40_sequential \
+  --episodes-per-task 1 --record-first-task-per-suite
 ```
 
-## Model Zoo 🧩
+需要：已下载的 MINT policy / tokenizer、LIBERO 资源、单张 ≥16 GB 显存 GPU。
 
-### MINT-4B (Lerobot implementation) 🤗
-| Dataset | Policy | Tokenizer | Status | Notes |
-|---|---|---|---|---|
-| LIBERO | [huangrm/MINT-libero](https://huggingface.co/huangrm/MINT-libero) | [huangrm/MINT-tokenizer-libero](https://huggingface.co/huangrm/MINT-tokenizer-libero) | Available | Current public release |
-| CALVIN | Coming soon | Coming soon | Planned | Upcoming release |
-| MetaWorld | Coming soon | Coming soon | Planned | Upcoming release |
-| Bridge | Coming soon | Coming soon | Planned | Upcoming release |
-
-### MINT-30M (A lightweight implementation) ⚡
-
-| Dataset | Policy | Tokenizer | Status | Notes |
-|---|---|---|---|---|
-| LIBERO | Coming soon | Coming soon | In progress | Upcoming release |
-| CALVIN | Coming soon | Coming soon | Planned | Upcoming release |
-
-
-
-## Training Example 🏋️
-
-First, download the required tokenizer:
-
-```bash
-hf download huangrm/MINT-tokenizer-libero --local-dir <path/to/tokenizer>
-```
-Or, train your own tokenizer:
-```bash
-# install tokenizer training dependencies
-pip install -r requirements.txt
-python -m SDAT.train --config-name train
-```
-
-Start training:
-
-```bash
-lerobot-train \
-    --dataset.repo_id=HuggingFaceVLA/libero \
-    --policy.type=mint \
-    --output_dir=./outputs/mint_training \
-    --job_name=mint_training \
-    --policy.repo_id=mint \
-    --policy.pretrained_path=huangrm/pi05_base \
-    --policy.vqvae_name_or_path=<path/to/tokenizer> \
-    --policy.compile_model=false \
-    --policy.gradient_checkpointing=true \
-    --policy.dtype=bfloat16 \
-    --steps=10000 \
-    --policy.device=cuda \
-    --batch_size=32
-```
-
-## Evaluation 📊
-
-```bash
-lerobot-eval \
-    --policy.path=huangrm/MINT-libero \
-    --policy.vqvae_name_or_path=<path/to/tokenizer> \
-    --env.type=libero \
-    --env.task=libero_10,libero_object,libero_spatial,libero_goal \
-    --eval.batch_size=1 \
-    --eval.n_episodes=2 \
-    --policy.n_action_steps=4
-```
-
-
-
-## Citation 📚
-
-If you find this project useful, please cite:
+## 引用与许可
 
 ```bibtex
-@article{huang2026mimic,
-  title={Mimic Intent, Not Just Trajectories},
-  author={Huang, Renming and Zeng, Chendong and Tang, Wenjing and Cai, Jintian and Lu, Cewu and Cai, Panpan},
-  journal={arXiv preprint arXiv:2602.08602},
-  year={2026}
+@article{mint2026,
+  title  = {Mimic Intent, Not Just Trajectories},
+  year   = {2026},
+  note   = {arXiv:2602.08602}
 }
 ```
 
-## Acknowledgement 🙏
-
-This project is built on top of excellent open-source ecosystems.
-We sincerely thank the teams behind [LeRobot](https://github.com/huggingface/lerobot)
-and [OpenPI](https://github.com/Physical-Intelligence/openpi) for their impactful contributions.
-
- 
+上游代码 MIT；我新增的评测脚本与报告同许可。本仓库不代表 MINT 作者对上述数字的认可。
